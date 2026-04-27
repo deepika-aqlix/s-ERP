@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { QuickActions } from "@/components/erp/QuickActions";
-import { RoleSwitcher } from "@/components/erp/RoleSwitcher";
 import { useRole } from "@/contexts/RoleContext";
 import { toast } from "@/components/ui/use-toast";
 import { clearAuthTokens } from "@/lib/auth";
@@ -15,7 +14,7 @@ interface AppHeaderProps {
 }
 
 export function AppHeader({ onToggleSidebar }: AppHeaderProps) {
-  const { user, role, permissions } = useRole();
+  const { user, permissions } = useRole();
   const navigate = useNavigate();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
@@ -54,9 +53,6 @@ export function AppHeader({ onToggleSidebar }: AppHeaderProps) {
       </div>
 
       <div className="flex items-center gap-2">
-        {/* Role Switcher Preview */}
-        <RoleSwitcher />
-
         {permissions.canCreate && <QuickActions />}
 
         <Button variant="ghost" size="sm" className="h-9 w-9 p-0 relative">

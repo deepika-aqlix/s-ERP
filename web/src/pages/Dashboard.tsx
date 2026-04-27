@@ -60,10 +60,10 @@ const studentResults = [
 export default function Dashboard() {
   const { role, user } = useRole();
 
-  const greetings: Record<string, string> = {
-    admin: "Welcome back, Admin. Here's what's happening today.",
-    staff: `Welcome, ${user.name}. Here's your overview.`,
-    student: `Welcome, ${user.name}. Here's your academic snapshot.`,
+  const greetings: Record<"Admin" | "Teacher" | "Staff", string> = {
+    Admin: "Welcome back, Admin. Here's what's happening today.",
+    Teacher: `Welcome, ${user.name}. Here's your teaching overview.`,
+    Staff: `Welcome, ${user.name}. Here's your overview.`,
   };
 
   return (
@@ -74,8 +74,8 @@ export default function Dashboard() {
         breadcrumbs={[{ label: "Home" }, { label: "Dashboard" }]}
       />
 
-      {/* Student Dashboard */}
-      {role === "student" && (
+      {/* Staff Dashboard */}
+      {role === "Staff" && (
         <>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             <KPICard title="Attendance" value="94.2%" change="1.3%" changeType="up" icon={UserCheck} variant="success" />
@@ -112,8 +112,8 @@ export default function Dashboard() {
         </>
       )}
 
-      {/* Staff Dashboard */}
-      {role === "staff" && (
+      {/* Teacher Dashboard */}
+      {role === "Teacher" && (
         <>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             <KPICard title="My Classes" value="4" subtitle="10-A, 9-C, 8-B, 7-A" icon={GraduationCap} variant="navy" />
@@ -156,7 +156,7 @@ export default function Dashboard() {
       )}
 
       {/* Admin Dashboard - Original */}
-      {role === "admin" && (
+      {role === "Admin" && (
         <>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             <KPICard title="Total Students" value="1,247" change="5.2%" changeType="up" icon={GraduationCap} variant="navy" />

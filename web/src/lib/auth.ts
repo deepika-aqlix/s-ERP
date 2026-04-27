@@ -1,5 +1,7 @@
 const ACCESS_TOKEN_KEY = "accessToken";
 const REFRESH_TOKEN_KEY = "refreshToken";
+const AUTH_USER_KEY = "authUser";
+export const AUTH_USER_CHANGED_EVENT = "auth-user-changed";
 
 export type AuthUser = {
   id: string;
@@ -17,11 +19,28 @@ export const setAuthTokens = (accessToken: string, refreshToken?: string) => {
   if (refreshToken) localStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
 };
 
+export const setStoredAuthUser = (user: AuthUser) => {
+  localStorage.setItem(AUTH_USER_KEY, JSON.stringify(user));
+  window.dispatchEvent(new Event(AUTH_USER_CHANGED_EVENT));
+};
+
+export const getStoredAuthUser = (): AuthUser | null => {
+  try {
+    const raw = localStorage.getItem(AUTH_USER_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw) as AuthUser;
+  } catch {
+    return null;
+  }
+};
+
 export const clearAuthTokens = () => {
   localStorage.removeItem(ACCESS_TOKEN_KEY);
   localStorage.removeItem(REFRESH_TOKEN_KEY);
+  localStorage.removeItem(AUTH_USER_KEY);
   sessionStorage.removeItem(ACCESS_TOKEN_KEY);
   sessionStorage.removeItem(REFRESH_TOKEN_KEY);
+  window.dispatchEvent(new Event(AUTH_USER_CHANGED_EVENT));
 };
 
 const toApiError = async (response: Response) => {

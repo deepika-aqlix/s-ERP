@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
-import { fetchMe, getAccessToken } from "@/lib/auth";
+import { fetchMe, getAccessToken, setStoredAuthUser } from "@/lib/auth";
 
 export function ProtectedRoute() {
   const location = useLocation();
@@ -15,7 +15,8 @@ export function ProtectedRoute() {
       }
 
       try {
-        await fetchMe();
+        const user = await fetchMe();
+        setStoredAuthUser(user);
         setStatus("allowed");
       } catch {
         setStatus("denied");

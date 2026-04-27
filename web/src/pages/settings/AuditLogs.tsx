@@ -1,18 +1,23 @@
+import { useEffect, useMemo, useState } from "react";
 import { PageHeader } from "@/components/erp/PageHeader";
 import { DataTable } from "@/components/erp/DataTable";
 import { StatusBadge } from "@/components/erp/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Download } from "lucide-react";
+import { authHeaders } from "@/lib/auth";
 
-const logs = [
-  { id: 1, timestamp: "03 Apr 2026, 10:30 AM", user: "Admin Staff", action: "Updated", module: "Students", description: "Updated student Aarav Sharma profile", ip: "192.168.1.45" },
-  { id: 2, timestamp: "03 Apr 2026, 10:15 AM", user: "Admin Staff", action: "Created", module: "Fees", description: "Collected fee ₹7,500 from Priya Patel", ip: "192.168.1.45" },
-  { id: 3, timestamp: "03 Apr 2026, 09:45 AM", user: "Rajesh Thakur", action: "Updated", module: "Attendance", description: "Marked attendance for Class 10-A", ip: "192.168.1.102" },
-  { id: 4, timestamp: "03 Apr 2026, 09:30 AM", user: "Admin Staff", action: "Deleted", module: "Enquiry", description: "Deleted enquiry #ENQ-0089", ip: "192.168.1.45" },
-  { id: 5, timestamp: "02 Apr 2026, 04:30 PM", user: "Admin Staff", action: "Created", module: "Staff", description: "Added new staff member - Mrs. Kavita Jain", ip: "192.168.1.45" },
-  { id: 6, timestamp: "02 Apr 2026, 03:00 PM", user: "Sunita Sharma", action: "Updated", module: "Exams", description: "Entered marks for Class 9-B Mathematics", ip: "192.168.1.88" },
-  { id: 7, timestamp: "02 Apr 2026, 02:00 PM", user: "Admin Staff", action: "Updated", module: "Settings", description: "Updated school profile", ip: "192.168.1.45" },
-];
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined) || "http://127.0.0.1:4000";
+
+type AuditLogItem = {
+  id: string;
+  timestamp: string;
+  timestampRaw: string;
+  user: string;
+  action: "Created" | "Updated" | "Deleted" | "Viewed" | "Login" | "Logout";
+  module: string;
+  description: string;
+  ip: string;
+};
 
 const columns = [
   { key: "timestamp" as const, label: "Timestamp", sortable: true },
@@ -24,13 +29,67 @@ const columns = [
 ];
 
 export default function AuditLogs() {
+  const [logs, setLogs] = useState<AuditLogItem[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const loadLogs = async () => {
+    setLoading(true);
+    try {
+      const response = await fetch(`${API_BASE_URL}/audit-logs`, {
+        headers: { ...authHeaders() },
+        credentials: "include",
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload?.message || "Failed to load audit logs");
+      setLogs(payload.logs || []);
+    } catch {
+      setLogs([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadLogs();
+  }, []);
+
+  const exportCsv = () => {
+    const header = ["Timestamp", "User", "Action", "Module", "Description", "IP Address"];
+    const rows = logs.map((log) => [
+      log.timestamp,
+      log.user,
+      log.action,
+      log.module,
+      log.description,
+      log.ip,
+    ]);
+    const csv = [header, ...rows]
+      .map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(","))
+      .join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.setAttribute("download", "audit-logs.csv");
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const tableData = useMemo(() => logs, [logs]);
+
   return (
     <div className="space-y-6 max-w-[1400px]">
       <PageHeader title="Audit Logs" subtitle="Track all system activity and changes"
         breadcrumbs={[{ label: "Home", href: "/" }, { label: "Settings" }, { label: "Audit Logs" }]}
-        actions={<Button variant="outline"><Download className="h-4 w-4 mr-2" />Export Logs</Button>}
+        actions={<Button variant="outline" onClick={exportCsv} disabled={logs.length === 0}><Download className="h-4 w-4 mr-2" />Export Logs</Button>}
       />
-      <DataTable data={logs} columns={columns} searchKey="description" />
+      {loading ? (
+        <div className="bg-card rounded-lg border shadow-sm p-6 text-sm text-muted-foreground">
+          Loading audit logs...
+        </div>
+      ) : (
+        <DataTable data={tableData} columns={columns} searchKey="description" />
+      )}
     </div>
   );
 }

@@ -18,6 +18,10 @@ export default defineConfig(({ mode }) => ({
         target: authProxyTarget,
         changeOrigin: true,
       },
+      "/masters": {
+        target: authProxyTarget,
+        changeOrigin: true,
+      },
     },
   },
   plugins: [react(), mode === "development" && componentTagger()].filter(Boolean),

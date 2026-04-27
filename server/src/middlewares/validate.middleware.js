@@ -9,9 +9,9 @@ export const validate = (schema) => (req, _res, next) => {
       query: req.query,
     });
 
-    req.body = parsed.body ?? req.body;
-    req.params = parsed.params ?? req.params;
-    req.query = parsed.query ?? req.query;
+    if (parsed.body) req.body = parsed.body;
+    if (parsed.params) req.params = parsed.params;
+    // Do not mutate req.query in Express 5 (getter-only implementation).
     next();
   } catch (error) {
     if (error instanceof ZodError) {

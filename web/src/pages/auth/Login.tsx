@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { GraduationCap, Eye, EyeOff } from "lucide-react";
-import { loginRequest, setAuthTokens } from "@/lib/auth";
+import { loginRequest, setAuthTokens, setStoredAuthUser } from "@/lib/auth";
 import { toast } from "@/components/ui/use-toast";
 
 export default function Login() {
@@ -23,6 +23,9 @@ export default function Login() {
     try {
       const response = await loginRequest(email, password);
       setAuthTokens(response.accessToken, response.refreshToken);
+      if (response.user) {
+        setStoredAuthUser(response.user);
+      }
 
       const from = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname;
       navigate(from || "/", { replace: true });
