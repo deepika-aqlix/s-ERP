@@ -1,6 +1,6 @@
 import { ChevronRight } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { ReactNode } from "react";
+import { Link } from "react-router-dom";
 
 interface PageHeaderProps {
   title: string;
@@ -14,12 +14,25 @@ export function PageHeader({ title, subtitle, breadcrumbs, actions }: PageHeader
     <div className="mb-6 animate-fade-in">
       {breadcrumbs && (
         <nav className="flex items-center gap-1 text-xs text-muted-foreground mb-2">
-          {breadcrumbs.map((crumb, i) => (
+          {breadcrumbs.map((crumb, i) => {
+            const isLast = i === breadcrumbs.length - 1;
+            const isLink = Boolean(crumb.href) && !isLast;
+            return (
             <span key={i} className="flex items-center gap-1">
               {i > 0 && <ChevronRight className="h-3 w-3" />}
-              <span className={crumb.href ? "hover:text-foreground cursor-pointer transition-colors" : "text-foreground font-medium"}>{crumb.label}</span>
+              {isLink ? (
+                <Link
+                  to={crumb.href as string}
+                  className="hover:text-foreground transition-colors"
+                >
+                  {crumb.label}
+                </Link>
+              ) : (
+                <span className={isLast ? "text-foreground font-medium" : ""}>{crumb.label}</span>
+              )}
             </span>
-          ))}
+            );
+          })}
         </nav>
       )}
       <div className="flex items-start justify-between">

@@ -10,7 +10,7 @@ interface ConfirmDialogProps {
   confirmLabel?: string;
   cancelLabel?: string;
   variant?: "destructive" | "warning" | "default";
-  onConfirm: () => void;
+  onConfirm: () => void | Promise<void>;
 }
 
 export function ConfirmDialog({ open, onOpenChange, title, description, confirmLabel = "Confirm", cancelLabel = "Cancel", variant = "destructive", onConfirm }: ConfirmDialogProps) {
@@ -30,7 +30,19 @@ export function ConfirmDialog({ open, onOpenChange, title, description, confirmL
         </DialogHeader>
         <DialogFooter className="gap-2 sm:gap-0">
           <Button variant="outline" onClick={() => onOpenChange(false)}>{cancelLabel}</Button>
-          <Button variant={variant === "destructive" ? "destructive" : "default"} onClick={() => { onConfirm(); onOpenChange(false); }}>{confirmLabel}</Button>
+          <Button
+            variant={variant === "destructive" ? "destructive" : "default"}
+            onClick={async () => {
+              try {
+                await Promise.resolve(onConfirm());
+                onOpenChange(false);
+              } catch {
+                // Parent may toast; keep dialog open
+              }
+            }}
+          >
+            {confirmLabel}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

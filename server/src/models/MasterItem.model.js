@@ -5,7 +5,7 @@ export const MASTER_TYPES = [
   "Classes",
   "Departments",
   "Designations",
-  "Categories",
+  "Roles",
   "Document Types",
   "Payment Modes",
   "Holiday Types",

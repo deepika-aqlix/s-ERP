@@ -7,22 +7,43 @@ interface FileUploadProps {
   accept?: string;
   multiple?: boolean;
   maxFiles?: number;
+  files?: UploadedFile[];
+  onFilesChange?: (files: UploadedFile[]) => void;
 }
 
-interface UploadedFile {
+export interface UploadedFile {
   name: string;
   size: number;
   type: string;
 }
 
-export function FileUpload({ label = "Upload Files", accept, multiple = true, maxFiles = 5 }: FileUploadProps) {
-  const [files, setFiles] = useState<UploadedFile[]>([]);
+export function FileUpload({
+  label = "Upload Files",
+  accept,
+  multiple = true,
+  maxFiles = 5,
+  files: externalFiles,
+  onFilesChange,
+}: FileUploadProps) {
+  const [internalFiles, setInternalFiles] = useState<UploadedFile[]>([]);
   const [isDragging, setIsDragging] = useState(false);
+  const files = externalFiles ?? internalFiles;
+
+  const setFiles = useCallback(
+    (next: UploadedFile[] | ((prev: UploadedFile[]) => UploadedFile[])) => {
+      const resolved = typeof next === "function" ? next(files) : next;
+      if (externalFiles === undefined) {
+        setInternalFiles(resolved);
+      }
+      onFilesChange?.(resolved);
+    },
+    [externalFiles, files, onFilesChange]
+  );
 
   const addFiles = useCallback((newFiles: FileList) => {
     const toAdd = Array.from(newFiles).slice(0, maxFiles - files.length).map(f => ({ name: f.name, size: f.size, type: f.type }));
     setFiles(prev => [...prev, ...toAdd]);
-  }, [files.length, maxFiles]);
+  }, [files.length, maxFiles, setFiles]);
 
   const removeFile = (index: number) => setFiles(prev => prev.filter((_, i) => i !== index));
 

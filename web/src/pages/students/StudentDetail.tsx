@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { PageHeader } from "@/components/erp/PageHeader";
 import { StatusBadge } from "@/components/erp/StatusBadge";
@@ -9,17 +9,42 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { useRole } from "@/contexts/RoleContext";
 import { Edit, Trash2, Printer, Download, Phone, Mail, MapPin, Calendar, GraduationCap, User, FileText, CreditCard } from "lucide-react";
+import { authHeaders } from "@/lib/auth";
+import { useToast } from "@/hooks/use-toast";
 
-const studentData = {
-  id: "STU001", name: "Aarav Sharma", class: "10-A", roll: 1, status: "active",
-  gender: "Male", dob: "2010-05-14", bloodGroup: "B+", religion: "Hindu", category: "General",
-  aadhar: "1234-5678-9012", phone: "9876543210", email: "aarav.s@email.com",
-  address: "42, MG Road, Sector 15, Bangalore - 560001",
-  admissionDate: "2020-06-15", admissionNo: "ADM2020-0142",
-  guardian: "Rajesh Sharma", guardianPhone: "9876543210", guardianEmail: "rajesh.s@email.com", guardianOccupation: "Business",
-  mother: "Sunita Sharma", motherPhone: "9876543222",
-  feeStatus: "paid", totalFees: 45000, paidFees: 45000, dueFees: 0,
-  attendance: "94.2%", lastPresent: "2025-04-01",
+const API_BASE_URL =
+  (import.meta.env.VITE_API_BASE_URL as string | undefined) || "http://127.0.0.1:4000";
+
+type StudentItem = {
+  id: string;
+  studentCode: string;
+  admissionNo: string;
+  firstName: string;
+  lastName: string;
+  fullName: string;
+  className: string;
+  section: string;
+  rollNo: number | null;
+  status: "Active" | "Inactive";
+  dob: string;
+  gender: string;
+  bloodGroup: string;
+  religion: string;
+  category: string;
+  aadhar: string;
+  phone: string;
+  email: string;
+  address: string;
+  admissionDate: string;
+  previousSchool: string;
+  guardian: {
+    fatherName: string;
+    fatherPhone: string;
+    fatherEmail: string;
+    fatherOccupation: string;
+    motherName: string;
+    motherPhone: string;
+  };
 };
 
 const timeline = [
@@ -48,28 +73,134 @@ const feeHistory = [
 
 export default function StudentDetail() {
   const navigate = useNavigate();
+  const params = useParams();
   const { permissions } = useRole();
+  const { toast } = useToast();
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [deleting, setDeleting] = useState(false);
+  const [student, setStudent] = useState<StudentItem | null>(null);
 
-  const d = studentData;
+  const studentId = params.id || "";
+
+  useEffect(() => {
+    if (!studentId) return;
+    const load = async () => {
+      setLoading(true);
+      try {
+        const response = await fetch(`${API_BASE_URL}/students/${encodeURIComponent(studentId)}`, {
+          headers: { ...authHeaders() },
+          credentials: "include",
+        });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload?.message || "Failed to load student");
+        setStudent(payload.item as StudentItem);
+      } catch (e) {
+        toast({
+          variant: "destructive",
+          title: "Could not load student",
+          description: e instanceof Error ? e.message : "Try again later.",
+        });
+        setStudent(null);
+      } finally {
+        setLoading(false);
+      }
+    };
+    load();
+  }, [studentId, toast]);
+
+  const d = useMemo(() => {
+    if (student) return student;
+    return {
+      id: studentId,
+      studentCode: "",
+      admissionNo: "",
+      firstName: "",
+      lastName: "",
+      fullName: "Student",
+      className: "",
+      section: "",
+      rollNo: null,
+      status: "Active" as const,
+      dob: "",
+      gender: "",
+      bloodGroup: "",
+      religion: "",
+      category: "",
+      aadhar: "",
+      phone: "",
+      email: "",
+      address: "",
+      admissionDate: "",
+      previousSchool: "",
+      guardian: {
+        fatherName: "",
+        fatherPhone: "",
+        fatherEmail: "",
+        fatherOccupation: "",
+        motherName: "",
+        motherPhone: "",
+      },
+    };
+  }, [student, studentId]);
+
+  const classLabel = `${d.className}${d.section ? `-${d.section}` : ""}`;
+
+  const confirmDelete = async () => {
+    if (!studentId) return;
+    setDeleting(true);
+    try {
+      const response = await fetch(`${API_BASE_URL}/students/${encodeURIComponent(studentId)}`, {
+        method: "DELETE",
+        headers: { ...authHeaders() },
+        credentials: "include",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload?.message || "Failed to delete student");
+      toast({ title: "Student deleted", description: "Student record has been removed." });
+      navigate("/students");
+    } catch (e) {
+      toast({
+        variant: "destructive",
+        title: "Delete failed",
+        description: e instanceof Error ? e.message : "Could not delete student.",
+      });
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   return (
     <div className="space-y-6 max-w-[1400px]">
       <PageHeader
-        title={d.name}
-        subtitle={`${d.id} · Class ${d.class} · Roll No. ${d.roll}`}
-        breadcrumbs={[{ label: "Home", href: "/" }, { label: "Students", href: "/students" }, { label: d.name }]}
+        title={loading ? "Loading…" : d.fullName}
+        subtitle={`${d.studentCode || d.admissionNo || d.id} · Class ${classLabel || "—"} · Roll No. ${
+          d.rollNo ?? "—"
+        }`}
+        breadcrumbs={[{ label: "Home", href: "/" }, { label: "Students", href: "/students" }, { label: d.fullName }]}
         actions={
           <div className="flex items-center gap-2">
             <Button variant="outline" size="sm" className="gap-1.5"><Printer className="h-3.5 w-3.5" /> Print</Button>
             <Button variant="outline" size="sm" className="gap-1.5"><Download className="h-3.5 w-3.5" /> Export</Button>
             {permissions.canEdit && (
-              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => navigate("/students/STU001/edit")}>
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-1.5"
+                disabled={loading || !studentId}
+                onClick={() => navigate(`/students/${encodeURIComponent(studentId)}/edit`)}
+              >
                 <Edit className="h-3.5 w-3.5" /> Edit
               </Button>
             )}
             {permissions.canDelete && (
-              <Button variant="outline" size="sm" className="gap-1.5 text-destructive hover:text-destructive" onClick={() => setDeleteOpen(true)}>
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-1.5 text-destructive hover:text-destructive"
+                disabled={loading || !studentId}
+                onClick={() => setDeleteOpen(true)}
+              >
                 <Trash2 className="h-3.5 w-3.5" /> Delete
               </Button>
             )}
@@ -81,40 +212,48 @@ export default function StudentDetail() {
       <div className="bg-card rounded-lg border shadow-sm p-6 animate-fade-in">
         <div className="flex items-start gap-5">
           <Avatar className="h-16 w-16">
-            <AvatarFallback className="bg-primary/10 text-primary text-lg font-semibold">AS</AvatarFallback>
+            <AvatarFallback className="bg-primary/10 text-primary text-lg font-semibold">
+              {d.fullName
+                .split(" ")
+                .filter(Boolean)
+                .slice(0, 2)
+                .map((p) => p[0])
+                .join("")
+                .toUpperCase() || "?"}
+            </AvatarFallback>
           </Avatar>
           <div className="flex-1 grid grid-cols-2 md:grid-cols-4 gap-4">
             <div>
               <p className="text-xs text-muted-foreground">Full Name</p>
-              <p className="text-sm font-medium">{d.name}</p>
+              <p className="text-sm font-medium">{d.fullName}</p>
             </div>
             <div>
               <p className="text-xs text-muted-foreground">Class & Section</p>
-              <p className="text-sm font-medium">{d.class}</p>
+              <p className="text-sm font-medium">{classLabel || "—"}</p>
             </div>
             <div>
               <p className="text-xs text-muted-foreground">Admission No.</p>
-              <p className="text-sm font-medium">{d.admissionNo}</p>
+              <p className="text-sm font-medium">{d.admissionNo || "—"}</p>
             </div>
             <div>
               <p className="text-xs text-muted-foreground">Status</p>
-              <StatusBadge status={d.status as any} />
+              <StatusBadge status={(d.status || "Active") as any} />
             </div>
             <div>
               <p className="text-xs text-muted-foreground">Attendance</p>
-              <p className="text-sm font-semibold text-success">{d.attendance}</p>
+              <p className="text-sm font-semibold text-success">—</p>
             </div>
             <div>
               <p className="text-xs text-muted-foreground">Fee Status</p>
-              <StatusBadge status={d.feeStatus as any} />
+              <StatusBadge status={"pending" as any} />
             </div>
             <div>
               <p className="text-xs text-muted-foreground">Guardian</p>
-              <p className="text-sm font-medium">{d.guardian}</p>
+              <p className="text-sm font-medium">{d.guardian?.fatherName || d.guardian?.motherName || "—"}</p>
             </div>
             <div>
               <p className="text-xs text-muted-foreground">Phone</p>
-              <p className="text-sm font-medium">{d.phone}</p>
+              <p className="text-sm font-medium">{d.phone || "—"}</p>
             </div>
           </div>
         </div>
@@ -135,9 +274,9 @@ export default function StudentDetail() {
             <h3 className="text-sm font-semibold mb-4 flex items-center gap-2"><User className="h-4 w-4 text-accent" /> Personal Information</h3>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-y-4 gap-x-8">
               {[
-                ["Date of Birth", d.dob], ["Gender", d.gender], ["Blood Group", d.bloodGroup],
-                ["Religion", d.religion], ["Category", d.category], ["Aadhar No.", d.aadhar],
-                ["Email", d.email], ["Phone", d.phone], ["Admission Date", d.admissionDate],
+                ["Date of Birth", d.dob || "—"], ["Gender", d.gender || "—"], ["Blood Group", d.bloodGroup || "—"],
+                ["Religion", d.religion || "—"], ["Category", d.category || "—"], ["Aadhar No.", d.aadhar || "—"],
+                ["Email", d.email || "—"], ["Phone", d.phone || "—"], ["Admission Date", d.admissionDate || "—"],
               ].map(([label, val]) => (
                 <div key={label}>
                   <p className="text-xs text-muted-foreground">{label}</p>
@@ -147,7 +286,7 @@ export default function StudentDetail() {
             </div>
             <div className="mt-4">
               <p className="text-xs text-muted-foreground">Address</p>
-              <p className="text-sm font-medium flex items-center gap-1"><MapPin className="h-3.5 w-3.5 text-muted-foreground" /> {d.address}</p>
+              <p className="text-sm font-medium flex items-center gap-1"><MapPin className="h-3.5 w-3.5 text-muted-foreground" /> {d.address || "—"}</p>
             </div>
           </div>
         </TabsContent>
@@ -158,15 +297,15 @@ export default function StudentDetail() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="space-y-3 p-4 rounded-lg bg-secondary/30">
                 <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Father</p>
-                <div><p className="text-xs text-muted-foreground">Name</p><p className="text-sm font-medium">{d.guardian}</p></div>
-                <div><p className="text-xs text-muted-foreground">Phone</p><p className="text-sm font-medium flex items-center gap-1"><Phone className="h-3.5 w-3.5 text-muted-foreground" /> {d.guardianPhone}</p></div>
-                <div><p className="text-xs text-muted-foreground">Email</p><p className="text-sm font-medium flex items-center gap-1"><Mail className="h-3.5 w-3.5 text-muted-foreground" /> {d.guardianEmail}</p></div>
-                <div><p className="text-xs text-muted-foreground">Occupation</p><p className="text-sm font-medium">{d.guardianOccupation}</p></div>
+                <div><p className="text-xs text-muted-foreground">Name</p><p className="text-sm font-medium">{d.guardian?.fatherName || "—"}</p></div>
+                <div><p className="text-xs text-muted-foreground">Phone</p><p className="text-sm font-medium flex items-center gap-1"><Phone className="h-3.5 w-3.5 text-muted-foreground" /> {d.guardian?.fatherPhone || "—"}</p></div>
+                <div><p className="text-xs text-muted-foreground">Email</p><p className="text-sm font-medium flex items-center gap-1"><Mail className="h-3.5 w-3.5 text-muted-foreground" /> {d.guardian?.fatherEmail || "—"}</p></div>
+                <div><p className="text-xs text-muted-foreground">Occupation</p><p className="text-sm font-medium">{d.guardian?.fatherOccupation || "—"}</p></div>
               </div>
               <div className="space-y-3 p-4 rounded-lg bg-secondary/30">
                 <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Mother</p>
-                <div><p className="text-xs text-muted-foreground">Name</p><p className="text-sm font-medium">{d.mother}</p></div>
-                <div><p className="text-xs text-muted-foreground">Phone</p><p className="text-sm font-medium flex items-center gap-1"><Phone className="h-3.5 w-3.5 text-muted-foreground" /> {d.motherPhone}</p></div>
+                <div><p className="text-xs text-muted-foreground">Name</p><p className="text-sm font-medium">{d.guardian?.motherName || "—"}</p></div>
+                <div><p className="text-xs text-muted-foreground">Phone</p><p className="text-sm font-medium flex items-center gap-1"><Phone className="h-3.5 w-3.5 text-muted-foreground" /> {d.guardian?.motherPhone || "—"}</p></div>
               </div>
             </div>
           </div>
@@ -177,9 +316,9 @@ export default function StudentDetail() {
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-sm font-semibold flex items-center gap-2"><CreditCard className="h-4 w-4 text-accent" /> Fee Ledger</h3>
               <div className="flex items-center gap-4 text-sm">
-                <span>Total: <span className="font-semibold">₹{d.totalFees.toLocaleString()}</span></span>
-                <span>Paid: <span className="font-semibold text-success">₹{d.paidFees.toLocaleString()}</span></span>
-                <span>Due: <span className="font-semibold text-destructive">₹{d.dueFees.toLocaleString()}</span></span>
+                <span>Total: <span className="font-semibold">₹—</span></span>
+                <span>Paid: <span className="font-semibold text-success">₹—</span></span>
+                <span>Due: <span className="font-semibold text-destructive">₹—</span></span>
               </div>
             </div>
             <div className="border rounded-lg overflow-hidden">
@@ -241,9 +380,9 @@ export default function StudentDetail() {
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
         title="Delete Student"
-        description={`Are you sure you want to delete ${d.name}? This action cannot be undone. All associated records including fees, attendance, and exam results will be permanently removed.`}
-        confirmLabel="Delete Student"
-        onConfirm={() => navigate("/students")}
+        description={`Are you sure you want to delete ${d.fullName}? This action cannot be undone. All associated records including fees, attendance, and exam results will be permanently removed.`}
+        confirmLabel={deleting ? "Deleting…" : "Delete Student"}
+        onConfirm={confirmDelete}
       />
     </div>
   );

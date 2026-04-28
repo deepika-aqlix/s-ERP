@@ -5,6 +5,11 @@ import authRoutes from "./routes/auth.routes.js";
 import masterRoutes from "./routes/master.routes.js";
 import schoolProfileRoutes from "./routes/schoolProfile.routes.js";
 import auditLogRoutes from "./routes/auditLog.routes.js";
+import classSectionRoutes from "./routes/classSection.routes.js";
+import subjectRoutes from "./routes/subject.routes.js";
+import staffRoutes from "./routes/staff.routes.js";
+import timetableRoutes from "./routes/timetable.routes.js";
+import studentRoutes from "./routes/student.routes.js";
 import { ApiError } from "./utils/ApiError.js";
 import { env } from "./config/env.js";
 
@@ -32,6 +37,11 @@ app.use("/auth", authRoutes);
 app.use("/masters", masterRoutes);
 app.use("/school-profile", schoolProfileRoutes);
 app.use("/audit-logs", auditLogRoutes);
+app.use("/class-sections", classSectionRoutes);
+app.use("/subjects", subjectRoutes);
+app.use("/staff", staffRoutes);
+app.use("/timetables", timetableRoutes);
+app.use("/students", studentRoutes);
 
 app.use((_req, _res, next) => {
   next(new ApiError(404, "Route not found"));

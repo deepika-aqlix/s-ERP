@@ -20,7 +20,7 @@ const toResponse = (log) => ({
   user: log.user,
   action: log.action,
   module: log.module,
-  description: log.description,
+  description: log.description,   
   ip: log.ip || "",
 });
 

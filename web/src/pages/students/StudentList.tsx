@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { PageHeader } from "@/components/erp/PageHeader";
 import { DataTable } from "@/components/erp/DataTable";
 import { StatusBadge } from "@/components/erp/StatusBadge";
@@ -10,40 +10,96 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useRole } from "@/contexts/RoleContext";
 import { useToast } from "@/hooks/use-toast";
+import { authHeaders } from "@/lib/auth";
 
-const students = [
-  { id: "STU001", name: "Aarav Sharma", class: "10-A", roll: 1, guardian: "Rajesh Sharma", phone: "9876543210", status: "active", gender: "M", dob: "2010-05-14", fees: "paid" },
-  { id: "STU002", name: "Ananya Gupta", class: "8-B", roll: 3, guardian: "Sanjay Gupta", phone: "9876543211", status: "active", gender: "F", dob: "2012-08-22", fees: "partial" },
-  { id: "STU003", name: "Rohit Patel", class: "10-A", roll: 5, guardian: "Mahesh Patel", phone: "9876543212", status: "active", gender: "M", dob: "2010-01-30", fees: "paid" },
-  { id: "STU004", name: "Priya Singh", class: "9-C", roll: 2, guardian: "Vikram Singh", phone: "9876543213", status: "active", gender: "F", dob: "2011-03-17", fees: "overdue" },
-  { id: "STU005", name: "Karan Verma", class: "7-A", roll: 8, guardian: "Alok Verma", phone: "9876543214", status: "inactive", gender: "M", dob: "2013-11-05", fees: "cancelled" },
-  { id: "STU006", name: "Sneha Reddy", class: "6-B", roll: 4, guardian: "Suresh Reddy", phone: "9876543215", status: "active", gender: "F", dob: "2014-07-19", fees: "paid" },
-  { id: "STU007", name: "Arjun Nair", class: "10-A", roll: 7, guardian: "Krishna Nair", phone: "9876543216", status: "active", gender: "M", dob: "2010-09-02", fees: "partial" },
-  { id: "STU008", name: "Divya Mishra", class: "5-A", roll: 1, guardian: "Ramesh Mishra", phone: "9876543217", status: "active", gender: "F", dob: "2015-02-28", fees: "paid" },
-  { id: "STU009", name: "Vikash Kumar", class: "9-C", roll: 6, guardian: "Dinesh Kumar", phone: "9876543218", status: "active", gender: "M", dob: "2011-06-10", fees: "overdue" },
-  { id: "STU010", name: "Meera Joshi", class: "8-B", roll: 9, guardian: "Prakash Joshi", phone: "9876543219", status: "active", gender: "F", dob: "2012-12-25", fees: "paid" },
-  { id: "STU011", name: "Nikhil Thakur", class: "7-A", roll: 2, guardian: "Sunil Thakur", phone: "9876543220", status: "active", gender: "M", dob: "2013-04-08", fees: "paid" },
-  { id: "STU012", name: "Riya Chopra", class: "6-B", roll: 11, guardian: "Anil Chopra", phone: "9876543221", status: "active", gender: "F", dob: "2014-10-16", fees: "pending" },
-];
+const API_BASE_URL =
+  (import.meta.env.VITE_API_BASE_URL as string | undefined) || "http://127.0.0.1:4000";
+
+type StudentListRow = {
+  id: string;
+  studentCode: string;
+  admissionNo: string;
+  fullName: string;
+  classSectionId: string | null;
+  className: string;
+  section: string;
+  rollNo: number | null;
+  guardianName: string;
+  phone: string;
+  status: "Active" | "Inactive";
+};
 
 export default function StudentList() {
   const navigate = useNavigate();
   const { permissions } = useRole();
   const { toast } = useToast();
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const [deletingStudent, setDeletingStudent] = useState<string>("");
+  const [deletingStudent, setDeletingStudent] = useState<StudentListRow | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [deleting, setDeleting] = useState(false);
+  const [students, setStudents] = useState<StudentListRow[]>([]);
 
-  const columns = [
+  const loadStudents = async () => {
+    setLoading(true);
+    try {
+      const response = await fetch(`${API_BASE_URL}/students`, {
+        headers: { ...authHeaders() },
+        credentials: "include",
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload?.message || "Failed to load students");
+
+      const items = (payload.items || []) as any[];
+      const mapped: StudentListRow[] = items.map((s) => ({
+        id: s.id,
+        studentCode: s.studentCode || "",
+        admissionNo: s.admissionNo || "",
+        fullName: s.fullName || `${s.firstName || ""} ${s.lastName || ""}`.trim(),
+        classSectionId: s.classSectionId || null,
+        className: s.className || s.classSection?.className || "",
+        section: s.section || "",
+        rollNo: typeof s.rollNo === "number" ? s.rollNo : s.rollNo ? Number(s.rollNo) : null,
+        guardianName: s.guardian?.fatherName || s.guardian?.motherName || "",
+        phone: s.phone || "",
+        status: (s.status as "Active" | "Inactive") || "Active",
+      }));
+      setStudents(mapped);
+    } catch (e) {
+      toast({
+        variant: "destructive",
+        title: "Could not load students",
+        description: e instanceof Error ? e.message : "Try again later.",
+      });
+      setStudents([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadStudents();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const columns = useMemo(() => [
     {
       key: "name", header: "Student",
-      render: (row: typeof students[0]) => (
+      render: (row: StudentListRow) => (
         <div className="flex items-center gap-3 cursor-pointer" onClick={() => navigate(`/students/${row.id}`)}>
           <Avatar className="h-8 w-8">
-            <AvatarFallback className="bg-primary/10 text-primary text-xs font-medium">{row.name.split(" ").map(n => n[0]).join("")}</AvatarFallback>
+            <AvatarFallback className="bg-primary/10 text-primary text-xs font-medium">
+              {row.fullName
+                .split(" ")
+                .filter(Boolean)
+                .slice(0, 2)
+                .map((n) => n[0])
+                .join("")
+                .toUpperCase()}
+            </AvatarFallback>
           </Avatar>
           <div>
-            <p className="text-sm font-medium hover:text-accent transition-colors">{row.name}</p>
-            <p className="text-xs text-muted-foreground">{row.id}</p>
+            <p className="text-sm font-medium hover:text-accent transition-colors">{row.fullName}</p>
+            <p className="text-xs text-muted-foreground">{row.studentCode || row.admissionNo}</p>
           </div>
         </div>
       ),
@@ -52,29 +108,93 @@ export default function StudentList() {
     { key: "roll", header: "Roll No." },
     { key: "guardian", header: "Guardian" },
     { key: "phone", header: "Phone" },
-    { key: "fees", header: "Fee Status", render: (row: typeof students[0]) => <StatusBadge status={row.fees as any} /> },
-    { key: "status", header: "Status", render: (row: typeof students[0]) => <StatusBadge status={row.status as any} /> },
+    { key: "status", header: "Status", render: (row: StudentListRow) => <StatusBadge status={row.status as any} /> },
     {
       key: "actions", header: "",
-      render: (row: typeof students[0]) => (
+      render: (row: StudentListRow) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="sm" className="h-7 w-7 p-0"><MoreHorizontal className="h-4 w-4" /></Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-7 w-7 p-0"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <MoreHorizontal className="h-4 w-4" />
+            </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-40">
-            <DropdownMenuItem className="gap-2 cursor-pointer" onClick={() => navigate(`/students/${row.id}`)}><Eye className="h-3.5 w-3.5" />View</DropdownMenuItem>
-            {permissions.canEdit && <DropdownMenuItem className="gap-2 cursor-pointer" onClick={() => navigate(`/students/${row.id}/edit`)}><Edit className="h-3.5 w-3.5" />Edit</DropdownMenuItem>}
+            <DropdownMenuItem
+              className="gap-2 cursor-pointer"
+              onSelect={(e) => {
+                e.preventDefault();
+                navigate(`/students/${encodeURIComponent(row.id)}`);
+              }}
+            >
+              <Eye className="h-3.5 w-3.5" />
+              View
+            </DropdownMenuItem>
+            {permissions.canEdit && (
+              <DropdownMenuItem
+                className="gap-2 cursor-pointer"
+                onSelect={(e) => {
+                  e.preventDefault();
+                  navigate(`/students/${encodeURIComponent(row.id)}/edit`);
+                }}
+              >
+                <Edit className="h-3.5 w-3.5" />
+                Edit
+              </DropdownMenuItem>
+            )}
             {permissions.canDelete && (
               <>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem className="gap-2 cursor-pointer text-destructive" onClick={() => { setDeletingStudent(row.name); setDeleteOpen(true); }}><Trash2 className="h-3.5 w-3.5" />Delete</DropdownMenuItem>
+                <DropdownMenuItem
+                  className="gap-2 cursor-pointer text-destructive"
+                  onSelect={(e) => {
+                    e.preventDefault();
+                    setDeletingStudent(row);
+                    setDeleteOpen(true);
+                  }}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Delete
+                </DropdownMenuItem>
               </>
             )}
           </DropdownMenuContent>
         </DropdownMenu>
       ),
     },
-  ];
+  ], [navigate, permissions.canDelete, permissions.canEdit]);
+
+  const confirmDelete = async () => {
+    if (!deletingStudent) return;
+    setDeleting(true);
+    try {
+      const response = await fetch(`${API_BASE_URL}/students/${encodeURIComponent(deletingStudent.id)}`, {
+        method: "DELETE",
+        headers: { ...authHeaders() },
+        credentials: "include",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload?.message || "Failed to delete student");
+
+      setStudents((prev) => prev.filter((s) => s.id !== deletingStudent.id));
+      toast({ title: "Student Deleted", description: `${deletingStudent.fullName} has been removed.` });
+      setDeleteOpen(false);
+      setDeletingStudent(null);
+    } catch (e) {
+      toast({
+        variant: "destructive",
+        title: "Delete failed",
+        description: e instanceof Error ? e.message : "Could not delete student.",
+      });
+      throw e;
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   return (
     <div className="space-y-6 max-w-[1400px]">
@@ -90,15 +210,36 @@ export default function StudentList() {
           ) : undefined
         }
       />
-      <DataTable columns={columns} data={students} searchPlaceholder="Search students by name, ID, class..." />
+      {loading ? (
+        <div className="bg-card rounded-lg border shadow-sm p-8 text-sm text-muted-foreground">Loading students…</div>
+      ) : (
+        <DataTable
+          columns={columns}
+          data={students.map((s) => ({
+            ...s,
+            name: s.fullName,
+            class: [s.className, s.section].filter(Boolean).join("-") || "—",
+            roll: s.rollNo ?? "—",
+            guardian: s.guardianName || "—",
+          }))}
+          searchPlaceholder="Search students by name, ID, class..."
+        />
+      )}
 
       <ConfirmDialog
         open={deleteOpen}
-        onOpenChange={setDeleteOpen}
+        onOpenChange={(open) => {
+          setDeleteOpen(open);
+          if (!open) setDeletingStudent(null);
+        }}
         title="Delete Student"
-        description={`Are you sure you want to delete ${deletingStudent}? This action cannot be undone.`}
-        confirmLabel="Delete"
-        onConfirm={() => toast({ title: "Student Deleted", description: `${deletingStudent} has been removed.` })}
+        description={
+          deletingStudent
+            ? `Are you sure you want to delete ${deletingStudent.fullName}? This action cannot be undone.`
+            : ""
+        }
+        confirmLabel={deleting ? "Deleting..." : "Delete"}
+        onConfirm={confirmDelete}
       />
     </div>
   );
